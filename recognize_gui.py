@@ -3,6 +3,7 @@ import numpy as np
 import pickle
 import time
 import mediapipe as mp
+from collections import deque, Counter
 
 # ── Load model ──────────────────────────────────────────────────────────────
 MODEL_PATH      = r"D:\sign_language_project\model\sign_model.pkl"
@@ -23,7 +24,7 @@ options = HandLandmarkerOptions(
     base_options=BaseOptions(model_asset_path=LANDMARKER_PATH),
     running_mode=VisionRunningMode.IMAGE,
     num_hands=1,
-    min_hand_detection_confidence=0.5
+    min_hand_detection_confidence=0.2
 )
 
 # ── Colors ───────────────────────────────────────────────────────────────────
@@ -35,10 +36,10 @@ WHITE            = (255, 255, 255)
 GRAY             = (150, 150, 160)
 RED              = (60, 60, 200)
 
-# ── Stability filter settings ────────────────────────────────────────────────
-STABILITY_TIME   = 1   # seconds to hold a sign before confirming
-MIN_CONFIDENCE   = 0.60  # minimum confidence to consider a prediction
-
+# ── Tuned settings ────────────────────────────────────────────────────────────
+STABILITY_TIME   = 1   # more time to stabilize
+MIN_CONFIDENCE   = 0.70  # higher threshold = less flickering
+VOTE_BUFFER_SIZE = 7    # smooth over more frames
 # ── State ────────────────────────────────────────────────────────────────────
 sentence         = ""
 current_letter   = ""
@@ -46,6 +47,10 @@ confidence_val   = 0.0
 stable_letter    = ""
 stable_start     = None
 progress         = 0.0
+vote_buffer      = deque(maxlen=VOTE_BUFFER_SIZE)
+fps              = 0
+frame_count      = 0
+fps_start        = time.time()
 
 def draw_landmarks(frame, hand_landmarks, w, h):
     connections = [
@@ -69,6 +74,12 @@ def draw_confidence_bar(frame, x, y, w, h, value, color):
     cv2.rectangle(frame, (x, y), (x + int(w * value), y + h), color, -1)
     cv2.rectangle(frame, (x, y), (x + w, y + h), GRAY, 1)
 
+def get_smoothed_prediction(label, conf):
+    vote_buffer.append(label)
+    counts = Counter(vote_buffer)
+    smoothed = counts.most_common(1)[0][0]
+    return smoothed
+
 # ── Main loop ────────────────────────────────────────────────────────────────
 cap = cv2.VideoCapture(0)
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
@@ -85,6 +96,14 @@ with HandLandmarker.create_from_options(options) as landmarker:
 
         frame  = cv2.flip(frame, 1)
         h, w   = frame.shape[:2]
+
+        # ── FPS counter ──────────────────────────────────────────────────────
+        frame_count += 1
+        elapsed_fps  = time.time() - fps_start
+        if elapsed_fps >= 1.0:
+            fps        = frame_count
+            frame_count = 0
+            fps_start   = time.time()
 
         # ── Run MediaPipe ────────────────────────────────────────────────────
         rgb     = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
@@ -106,22 +125,25 @@ with HandLandmarker.create_from_options(options) as landmarker:
             pred_label = classes[pred_idx]
             pred_conf  = probs[pred_idx]
 
-            current_letter = pred_label
+            # ── Smooth prediction with vote buffer ───────────────────────────
+            smoothed_label = get_smoothed_prediction(pred_label, pred_conf)
+            current_letter = smoothed_label
             confidence_val = pred_conf
             detected       = True
 
             # ── Stability filter ─────────────────────────────────────────────
             if pred_conf >= MIN_CONFIDENCE:
-                if pred_label == stable_letter:
+                if smoothed_label == stable_letter:
                     elapsed  = time.time() - stable_start
                     progress = min(elapsed / STABILITY_TIME, 1.0)
                     if elapsed >= STABILITY_TIME:
-                        sentence    += pred_label
-                        stable_letter = ""
-                        stable_start  = None
-                        progress      = 0.0
+                        sentence      += smoothed_label
+                        stable_letter  = ""
+                        stable_start   = None
+                        progress       = 0.0
+                        vote_buffer.clear()
                 else:
-                    stable_letter = pred_label
+                    stable_letter = smoothed_label
                     stable_start  = time.time()
                     progress      = 0.0
             else:
@@ -134,13 +156,17 @@ with HandLandmarker.create_from_options(options) as landmarker:
             stable_letter  = ""
             stable_start   = None
             progress       = 0.0
+            vote_buffer.clear()
 
-        # ── Draw right panel background ──────────────────────────────────────
-        panel_x = w
+        # ── Draw right panel ─────────────────────────────────────────────────
         full_w  = w + 280
         canvas  = np.zeros((h, full_w, 3), dtype=np.uint8)
         canvas[:, :w] = frame
         canvas[:, w:] = PANEL_COLOR
+
+        # ── FPS display ──────────────────────────────────────────────────────
+        cv2.putText(canvas, f"FPS: {fps}", (10, 25),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, GREEN, 2)
 
         # ── Panel: title ─────────────────────────────────────────────────────
         cv2.putText(canvas, "SIGN LANGUAGE", (w + 10, 30),
@@ -173,7 +199,6 @@ with HandLandmarker.create_from_options(options) as landmarker:
         cv2.line(canvas, (w + 10, 265), (full_w - 10, 265), GRAY, 1)
         cv2.putText(canvas, "SENTENCE", (w + 10, 285),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.4, GRAY, 1)
-
         display_sentence = sentence[-18:] if len(sentence) > 18 else sentence
         cv2.putText(canvas, display_sentence, (w + 10, 315),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.65, WHITE, 2)
@@ -194,13 +219,12 @@ with HandLandmarker.create_from_options(options) as landmarker:
 
         cv2.imshow("Sign Language to Text", canvas)
 
-        # ── Key handling ──────────────────────────────────────────────────────
         key = cv2.waitKey(1) & 0xFF
-        if key == 27:       # ESC
+        if key == 27:
             break
-        elif key == 32:     # SPACE
+        elif key == 32:
             sentence += " "
-        elif key == 8:      # BACKSPACE
+        elif key == 8:
             sentence = sentence[:-1]
 
 cap.release()
