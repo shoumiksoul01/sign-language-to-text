@@ -36,7 +36,7 @@ GRAY             = (150, 150, 160)
 RED              = (60, 60, 200)
 
 # ── Stability filter settings ────────────────────────────────────────────────
-STABILITY_TIME   = 1.2   # seconds to hold a sign before confirming
+STABILITY_TIME   = 1   # seconds to hold a sign before confirming
 MIN_CONFIDENCE   = 0.60  # minimum confidence to consider a prediction
 
 # ── State ────────────────────────────────────────────────────────────────────
