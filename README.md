@@ -2,11 +2,19 @@
 
 
 
-A webcam-based AI system that recognizes American Sign Language (ASL) hand signs 
+A webcam-based AI system that recognizes American Sign Language (ASL) hand signs
 
-(A-Z) and converts them into text in real time — using only a laptop webcam, 
+(A-Z) and converts them into text in real time — using only a laptop webcam,
 
 no special hardware required.
+
+
+
+!\[Sign Language to Text Demo](screenshots/demo.png)
+
+
+
+\---
 
 
 
@@ -14,13 +22,59 @@ no special hardware required.
 
 
 
-1\. Webcam captures live video
+1\. Webcam captures live video at \~30 FPS
 
-2\. MediaPipe detects the hand and extracts 21 landmark points (63 numbers)
+2\. MediaPipe detects the hand and extracts 21 landmark points in 3D (63 numbers)
 
-3\. A Random Forest classifier predicts the sign from those 63 numbers
+3\. A Random Forest classifier (200 trees) predicts the sign from those 63 numbers
 
-4\. A stability filter confirms the letter before displaying it
+4\. A stability filter confirms the letter after 1 second of consistent prediction
+
+5\. The confirmed letter is added to the sentence on screen
+
+
+
+Instead of feeding raw pixels into a heavy neural network, the system converts
+
+the hand into a compact geometric feature vector and classifies that.
+
+The result is a model that trains in minutes, runs on any laptop CPU,
+
+and achieves 97.99% recognition accuracy.
+
+
+
+\---
+
+
+
+\## Results
+
+
+
+| Metric              | Value         |
+
+|---------------------|---------------|
+
+| Overall Accuracy    | 97.99%        |
+
+| Training Samples    | 49,917        |
+
+| Testing Samples     | 12,480        |
+
+| Classes             | 26 (A-Z)      |
+
+| Model               | Random Forest |
+
+| Trees               | 200           |
+
+| Features per sample | 63            |
+
+| Hardware required   | CPU only      |
+
+
+
+\---
 
 
 
@@ -30,13 +84,17 @@ no special hardware required.
 
 \- Python 3.14
 
-\- MediaPipe (hand landmark detection)
+\- MediaPipe 0.10.35 (hand landmark detection)
 
-\- OpenCV (webcam + display)
+\- OpenCV 5.0.0 (webcam + display)
 
-\- scikit-learn (Random Forest classifier)
+\- scikit-learn 1.9.0 (Random Forest classifier)
 
 \- NumPy, Pandas
+
+
+
+\---
 
 
 
@@ -46,19 +104,25 @@ no special hardware required.
 
 sign\_language\_project/
 
-├── data/               ← landmark CSV (gitignored)
+├── data/ <- landmark CSV (gitignored)
 
-├── model/              ← trained model .pkl (gitignored)
+├── model/ <- trained model .pkl (gitignored)
 
-├── collect\_data.py     ← extract landmarks from dataset images
+├── collect\_data.py <- extract landmarks from dataset images
 
-├── train\_model.py      ← train and evaluate the model
+├── train\_model.py <- train and evaluate the model
 
-├── recognize\_gui.py    ← live webcam recognition app
+├── recognize\_gui.py <- live webcam recognition app
 
-├── requirements.txt    ← dependencies
+├── requirements.txt <- dependencies
 
 └── README.md
+
+
+
+
+
+\---
 
 
 
@@ -66,27 +130,83 @@ sign\_language\_project/
 
 
 
-1\. Install dependencies:
-
-&#x20;  pip install -r requirements.txt
+\### 1. Clone the repository
 
 
 
-2\. Extract landmarks from dataset:
+git clone https://github.com/shoumiksoul01/sign-language-to-text.git
 
-&#x20;  python collect\_data.py
-
-
-
-3\. Train the model:
-
-&#x20;  python train\_model.py
+cd sign-language-to-text
 
 
 
-4\. Run the live recognition app:
 
-&#x20;  python recognize\_gui.py
+
+\### 2. Install dependencies
+
+
+
+pip install -r requirements.txt
+
+
+
+
+
+\### 3. Download the MediaPipe hand landmarker model
+
+Download from:
+
+https://storage.googleapis.com/mediapipe-models/hand\_landmarker/hand\_landmarker/float16/latest/hand\_landmarker.task
+
+
+
+Place it in the project root as `hand\_landmarker.task`
+
+
+
+\### 4. Download the dataset
+
+Download ASL Alphabet dataset from Kaggle:
+
+https://www.kaggle.com/datasets/grassknoted/asl-alphabet
+
+
+
+Place it at: `data/asl\_alphabet\_train/`
+
+
+
+\### 5. Extract landmarks
+
+
+
+python collect\_data.py
+
+
+
+
+
+\### 6. Train the model
+
+
+
+python train\_model.py
+
+
+
+
+
+\### 7. Run the live recognition app
+
+
+
+python recognize\_gui.py
+
+
+
+
+
+\---
 
 
 
@@ -94,21 +214,57 @@ sign\_language\_project/
 
 
 
-\- SPACE     → add a space
+| Key        | Action          |
 
-\- BACKSPACE → delete last letter
+|------------|-----------------|
 
-\- ESC       → quit
+| SPACE      | Add a space     |
+
+| BACKSPACE  | Delete last letter |
+
+| ESC        | Quit            |
 
 
 
-\## Results
+\---
 
 
 
-\- Accuracy: (to be updated after training)
+\## Known Limitations
 
-\- FPS: (to be updated after testing)
+
+
+\- Static signs only (J and Z require motion, may not recognize correctly)
+
+\- Performance depends on lighting conditions
+
+\- Trained on a specific dataset — may vary with different skin tones or backgrounds
+
+\- Single hand only
+
+
+
+\---
+
+
+
+\## Future Improvements
+
+
+
+\- Support for dynamic signs (J, Z) using motion tracking
+
+\- Multi-hand support
+
+\- Mobile app version
+
+\- Real-time text-to-speech output
+
+\- Support for other sign languages (BSL, BdSL)
+
+
+
+\---
 
 
 
@@ -122,13 +278,23 @@ https://www.kaggle.com/datasets/grassknoted/asl-alphabet
 
 
 
-\## Future Improvements
+87,000 images across 29 classes (A-Z + del, nothing, space)
+
+We use only the 26 letter classes (A-Z)
 
 
 
-\- Support for dynamic signs (J, Z)
+\---
 
-\- Multi-hand support
 
-\- Mobile app version
+
+\## Author
+
+
+
+\*\*Sheikh Shoumik\*\*
+
+GitHub: https://github.com/shoumiksoul01
+
+Portfolio: https://shoumiksoul01.github.io
 
