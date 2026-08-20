@@ -206,23 +206,18 @@ with HandLandmarker.create_from_options(options) as landmarker:
             confidence_val = pred_conf
             detected       = True
 
-            if pred_conf >= MIN_CONFIDENCE:
-                if smoothed == stable_letter:
-                    elapsed  = time.time() - stable_start
-                    progress = min(elapsed / STABILITY_TIME, 1.0)
-                    if elapsed >= STABILITY_TIME:
-                        sentence      += smoothed
-                        stable_letter  = ""
-                        stable_start   = None
-                        progress       = 0.0
-                        vote_buffer.clear()
-                else:
-                    stable_letter = smoothed
-                    stable_start  = time.time()
-                    progress      = 0.0
+            if smoothed == stable_letter:
+                elapsed  = time.time() - stable_start
+                progress = min(elapsed / STABILITY_TIME, 1.0)
+                if elapsed >= STABILITY_TIME:
+                    sentence      += smoothed
+                    stable_letter  = ""
+                    stable_start   = None
+                    progress       = 0.0
+                    vote_buffer.clear()
             else:
-                stable_letter = ""
-                stable_start  = None
+                stable_letter = smoothed
+                stable_start  = time.time()
                 progress      = 0.0
         else:
             current_letter = ""
