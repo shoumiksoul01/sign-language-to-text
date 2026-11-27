@@ -1,235 +1,199 @@
 <div align="center">
 
-# 🖐 Sign Language to Text
+# Sign Language to Text
 
-### Real-Time ASL Recognition — No GPU. No Cloud. No Special Hardware.
+**Real-time ASL fingerspelling recognition from a plain laptop webcam.**
+No GPU. No cloud. No special hardware.
 
-[![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10.35-00C853?style=flat-square)](https://developers.google.com/mediapipe)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9.0-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
-[![OpenCV](https://img.shields.io/badge/OpenCV-5.0.0-5C3EE8?style=flat-square&logo=opencv&logoColor=white)](https://opencv.org)
-[![Accuracy](https://img.shields.io/badge/Accuracy-97.99%25-brightgreen?style=flat-square)]()
-[![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)]()
+**[Try the live demo](https://shoumiksoul01.github.io/sign-language-to-text/)** (runs in your browser, no video is uploaded)
+
+[![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![MediaPipe](https://img.shields.io/badge/MediaPipe-0.10.35-00A67E?style=for-the-badge)](https://developers.google.com/mediapipe)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.9-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org)
+[![OpenCV](https://img.shields.io/badge/OpenCV-5.0-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)](https://opencv.org)
+[![Test Accuracy](https://img.shields.io/badge/Test%20Accuracy-97.99%25-2EA44F?style=for-the-badge)](#results)
 
 <br/>
 
-![Demo Screenshot](screenshots/demo.png)
-
-*Recognizing ASL hand signs in real time using only a laptop webcam*
+<img src="screenshots/demo.png" alt="Sign Language to Text demo" width="85%"/>
 
 </div>
 
----
+<br/>
 
-## What It Does
+## Overview
 
-Point your webcam at your hand. Make an ASL sign. See the letter appear on screen — instantly, locally, with no internet required.
+Hold up an ASL letter in front of your webcam and it appears as text on screen. Everything runs locally on the CPU, so it works offline.
 
-This system converts American Sign Language (ASL) hand signs (A–Z) into text in real time. Instead of throwing raw pixels at a heavy neural network, it converts each hand into a compact **63-number geometric fingerprint** and classifies that. The result is a model that trains in minutes, runs on any laptop CPU, and hits **97.99% accuracy**.
+Most sign recognition projects feed raw camera frames into a CNN, which means the model has to learn to ignore backgrounds, lighting and skin tone before it can learn the sign itself. This project takes a different route. [MediaPipe](https://developers.google.com/mediapipe) finds 21 landmarks on the hand, and those landmarks become a 63-number description of the hand's shape. A Random Forest classifies that vector. Training takes a few minutes and inference runs on any laptop.
 
----
+## Demo
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/letter_b.png" alt="Letter B" width="100%"/><br/><sub><b>B</b></sub></td>
+    <td align="center"><img src="screenshots/letter_a.png" alt="Letter A" width="100%"/><br/><sub><b>A</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/letter_y.png" alt="Letter Y" width="100%"/><br/><sub><b>Y</b></sub></td>
+    <td align="center"><img src="screenshots/letter_w.png" alt="Letter W" width="100%"/><br/><sub><b>W</b></sub></td>
+  </tr>
+</table>
 
 ## How It Works
 
-```
-Webcam Feed
-    │
-    ▼
-MediaPipe HandLandmarker
-    │  Detects 21 hand keypoints in 3D
-    │  (x, y, z) × 21 = 63 features
-    ▼
-Random Forest Classifier
-    │  200 decision trees
-    │  Trained on 49,917 samples
-    ▼
-Stability Filter
-    │  Holds prediction for 1 second
-    │  Prevents flickering output
-    ▼
-Letter Added to Sentence
+```mermaid
+flowchart LR
+    A[Webcam frame] --> B[MediaPipe<br/>HandLandmarker]
+    B --> C[63 features<br/>21 points x 3D]
+    C --> D[Random Forest<br/>200 trees]
+    D --> E[Vote buffer<br/>last 7 frames]
+    E --> F[Hold filter<br/>1 second]
+    F --> G[Letter added<br/>to sentence]
 ```
 
----
+1. **Capture.** OpenCV grabs a frame and mirrors it.
+2. **Landmarks.** MediaPipe returns 21 hand keypoints, each with x, y, z. That gives 21 x 3 = 63 numbers.
+3. **Classify.** A Random Forest of 200 trees predicts the letter from those 63 numbers.
+4. **Smooth.** The most common prediction across the last 7 frames wins, which removes single-frame glitches.
+5. **Confirm.** The same letter has to be held for 1 second before it is typed. Without this, one held sign would type itself many times a second.
 
 ## Results
 
+Measured on a held-out 20% test split of the dataset.
+
 | Metric | Value |
 |---|---|
-| Overall Accuracy | **97.99%** |
-| Training Samples | 49,917 |
-| Testing Samples | 12,480 |
-| Classes | 26 (A–Z) |
-| Model | Random Forest (200 trees) |
-| Features per Frame | 63 (21 landmarks × 3D) |
-| Inference Speed | ~17 FPS on CPU |
-| GPU Required | ❌ No |
-| Internet Required | ❌ No |
-| Best Letters | F, P, T, X — 100% precision |
-| Hardest Letter | U — 93% F1 |
+| Overall accuracy | **97.99%** |
+| Training samples | 49,917 |
+| Test samples | 12,480 |
+| Classes | 26 (A-Z) |
+| Model | Random Forest, 200 trees |
+| Features per sample | 63 |
+| Hardware | CPU only, no internet |
 
----
+<details>
+<summary><b>Per-letter F1-score</b></summary>
 
-## Tech Stack
+<br/>
 
-| Library | Version | Role |
-|---|---|---|
-| Python | 3.14.4 | Core language |
-| MediaPipe | 0.10.35 | Hand landmark detection |
-| OpenCV | 5.0.0 | Webcam capture + display |
-| scikit-learn | 1.9.0 | Random Forest classifier |
-| NumPy | 2.5.1 | Numerical operations |
-| Pandas | 3.0.5 | Data handling |
+| Letter | F1 | Letter | F1 | Letter | F1 |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| A | 0.98 | J | 0.99 | S | 0.98 |
+| B | 0.99 | K | 0.98 | T | 0.99 |
+| C | 0.99 | L | 0.99 | U | 0.93 |
+| D | 0.99 | M | 0.95 | V | 0.96 |
+| E | 0.98 | N | 0.95 | W | 0.99 |
+| F | 0.99 | O | 0.99 | X | 0.98 |
+| G | 0.99 | P | 0.98 | Y | 0.99 |
+| H | 0.98 | Q | 0.98 | Z | 0.99 |
+| I | 0.99 | R | 0.96 | | |
 
----
+The weakest letters are U, M and N, which look very similar to other signs when the hand is viewed from the front.
 
-## Project Structure
+</details>
 
-```
-sign_language_project/
-│
-├── collect_data.py        # Extract landmarks from dataset images → CSV
-├── train_model.py         # Train Random Forest, evaluate, save model
-├── recognize_gui.py       # Live webcam recognition app
-│
-├── data/
-│   └── asl_alphabet_train/   # Kaggle dataset (not committed)
-│   └── landmarks.csv         # Extracted features (not committed)
-│
-├── model/
-│   └── sign_model.pkl        # Trained model (not committed)
-│
-├── hand_landmarker.task   # MediaPipe model (auto-downloaded)
-├── requirements.txt
-└── README.md
-```
+> **A note on real-world performance.** The 97.99% figure is on the dataset's test split. With a live webcam, results depend heavily on lighting and how closely your hand position matches the training images. A bright, evenly lit hand against a plain background works best.
 
----
+> **Two models.** The desktop app uses a 200-tree Random Forest (97.99% test accuracy). The browser demo uses a smaller 40-tree forest (93.38%) so it downloads quickly, about 16 MB.
 
 ## Getting Started
 
-### 1. Clone the repo
+**1. Clone and install**
+
 ```bash
 git clone https://github.com/shoumiksoul01/sign-language-to-text.git
 cd sign-language-to-text
-```
-
-### 2. Install dependencies
-```bash
 pip install -r requirements.txt
 ```
 
-### 3. Download the dataset
-Get the **ASL Alphabet** dataset from Kaggle:
-👉 [kaggle.com/datasets/grassknoted/asl-alphabet](https://www.kaggle.com/datasets/grassknoted/asl-alphabet)
+**2. Get the dataset**
 
-Extract and place it at:
+Download [ASL Alphabet](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) from Kaggle and extract it so the folders look like this:
+
 ```
 data/asl_alphabet_train/A/
 data/asl_alphabet_train/B/
 ...
 ```
 
-### 4. Extract hand landmarks
+**3. Extract landmarks** (about 15 minutes)
+
 ```bash
 python collect_data.py
 ```
-This processes all 78,000 images and saves `data/landmarks.csv`. Takes ~15 minutes.
 
-### 5. Train the model
+This downloads the MediaPipe hand model on first run and writes `data/landmarks.csv`.
+
+**4. Train** (about 3 minutes)
+
 ```bash
 python train_model.py
 ```
-Trains in ~3 minutes. Prints per-letter accuracy and saves `model/sign_model.pkl`.
 
-### 6. Run the live app
+Prints a per-letter report and saves the model to `model/sign_model.pkl`.
+
+**5. Run the app**
+
 ```bash
 python recognize_gui.py
 ```
 
----
+> The scripts use absolute Windows paths such as `D:\sign_language_project\...`. If your project lives somewhere else, update the path constants at the top of each file.
 
-## Controls
+### Controls
 
 | Key | Action |
 |---|---|
 | `SPACE` | Add a space |
-| `BACKSPACE` | Delete last letter |
+| `BACKSPACE` | Delete the last letter |
 | `ESC` | Quit |
 
----
+## Project Structure
 
-## GUI Features
+```
+.
+├── collect_data.py      # dataset images -> landmark CSV
+├── train_model.py       # train, evaluate and save the Random Forest
+├── recognize_gui.py     # live webcam app
+├── requirements.txt
+├── data/                # dataset and landmarks.csv (not committed)
+└── model/               # sign_model.pkl (not committed)
+```
 
-- 🟢 **LIVE** / 🔴 **NO HAND** camera status indicator
-- Large current sign letter display
-- Real-time confidence bar
-- Hold progress bar (fills as you hold a sign)
-- Accumulated sentence display
-- FPS counter
-- 21 hand landmark dots drawn on the webcam feed
+## Tech Stack
 
----
+| | |
+|---|---|
+| **Language** | Python 3.14 |
+| **Hand tracking** | MediaPipe 0.10.35 (Tasks API) |
+| **Video and UI** | OpenCV 5.0 |
+| **Model** | scikit-learn 1.9 (Random Forest) |
+| **Data** | NumPy, Pandas |
 
-## Why Random Forest Over a Neural Network?
+## Limitations
 
-Most sign language projects use CNNs trained on raw images. This approach has a key problem: the model learns the background as much as the hand.
+- **Static letters only.** J and Z involve motion, so a single frame cannot capture them properly.
+- **Lighting sensitive.** Dim or uneven light makes landmark detection less reliable.
+- **One hand at a time.**
+- **Single dataset.** Accuracy may drop on hands, skin tones and backgrounds that differ from the training images.
 
-By extracting **normalized 3D landmark coordinates** with MediaPipe, the feature vector describes only the hand's geometric shape — scale-invariant, background-invariant, and position-invariant. A Random Forest classifier then trains on these 63 numbers in seconds, achieving better accuracy than a CNN would on this dataset size, with a fraction of the compute.
+## Roadmap
 
----
-
-## Known Limitations
-
-- Static signs only — J and Z require motion and may not recognize correctly
-- Performance depends on lighting conditions (well-lit hand works best)
-- Single hand only
-- Trained on a specific dataset — may vary across different skin tones or backgrounds
-
----
-
-## Future Work
-
-- [ ] Dynamic sign support (J, Z) using motion tracking
+- [ ] Dynamic signs (J, Z) with motion tracking
+- [ ] Collect personal training samples to adapt to a specific user
 - [ ] Text-to-speech output
-- [ ] Multi-hand support
-- [ ] Mobile app version
-- [ ] Support for Bangladesh Sign Language (BdSL)
-- [ ] Personalized training data collection per user
-
----
+- [ ] Bangla Sign Language support
+- [ ] Mobile version
 
 ## Dataset
 
-**ASL Alphabet** by grassknoted on Kaggle
-87,000 images · 29 classes · 200×200px
-We use only the 26 letter classes (A–Z)
-👉 [Download here](https://www.kaggle.com/datasets/grassknoted/asl-alphabet)
-
----
-
-## Team
-
-| Name | ID | Contribution |
-|---|---|---|
-| Sk Shoumik Haque | 232-35-034 | System architecture, GUI, model integration, GitHub |
-| Maliha Rahman | 232-35-229 | Data pipeline, landmark extraction, preprocessing |
-| Arafat Islam | 232-35-432 | Model training, evaluation, testing, debugging |
-| Mst. Sumaya Khoundker | 232-35-175 | Feature engineering, data analysis, performance evaluation |
-
-**Supervisor:** Mr. Md. Rashedul Alam, Lecturer — Dept. of Software Engineering, DIU
-
----
-
-## Course Info
-
-**Course:** Artificial Intelligence (SE 333) · Summer 2026  
-**University:** Daffodil International University
+[ASL Alphabet](https://www.kaggle.com/datasets/grassknoted/asl-alphabet) by grassknoted on Kaggle. It has 87,000 images across 29 classes at 200x200 px. Only the 26 letter classes are used, which is 78,000 images. MediaPipe detected a hand in 62,397 of them, and those became the training and test data.
 
 ---
 
 <div align="center">
 
-Made with 🖐 and Python · [shoumiksoul01.github.io](https://shoumiksoul01.github.io)
+Built by **[Sk Shoumik Haque](https://github.com/shoumiksoul01)** &nbsp;|&nbsp; [Portfolio](https://shoumiksoul01.github.io)
 
 </div>
